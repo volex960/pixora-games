@@ -64,9 +64,8 @@ button.ghost:active{background:rgba(255,255,255,.06)}
 .px-badge{display:inline-block;margin-bottom:10px;font-size:10px;letter-spacing:4px;
   color:rgba(255,255,255,.35);font-weight:800}
 .px-how{margin:14px 0 0!important;font-size:13.5px!important;line-height:1.85!important;color:var(--dim)!important}
-.px-rec{display:none;margin:0 0 14px;padding:9px 12px;border-radius:12px;font-size:13px;font-weight:800;
-  color:#191322;background:linear-gradient(180deg,#ffd98a,var(--gold2));
-  box-shadow:0 8px 20px rgba(240,169,59,.3)}
+.px-rec{display:none;margin:0 0 14px;padding:8px 12px;border-radius:999px;font-size:13px;font-weight:800;
+  color:#ffd98a;background:rgba(255,200,97,.10);border:1px solid rgba(255,200,97,.42)}
 .px-rec.on{display:block;animation:pxpop .35s ease-out}
 @keyframes pxpop{0%{transform:scale(.82);opacity:0}100%{transform:scale(1);opacity:1}}
 </style>
@@ -589,8 +588,12 @@ window.__px={S:S,tap:tap,screenPos:function(i){var p=screwPos(S.screws[i]),r=cv.
     var card = overEl.querySelector(".card");
     if(card){
       recEl = document.createElement("div");
-      recEl.className = "px-rec"; recEl.id = "px-rec"; recEl.textContent = "رقم قياسي جديد";
+      recEl.className = "px-rec"; recEl.id = "px-rec"; recEl.textContent = "🏆 رقم قياسي جديد";
       card.insertBefore(recEl, card.querySelector("button") || null);
+      var all = document.createElement("button");
+      all.type = "button"; all.className = "ghost"; all.textContent = "باقي الألعاب";
+      all.addEventListener("click", function(){ location.href = HUB; });
+      card.appendChild(all);
     }
   }
 
