@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#12101a">
+<title>سكاكين — ارمي السكينة</title>
+<style>
+  :root{--bg:#12101a;--ink:#f4f0ff;--dim:#9d93b8;--gold:#ffc861}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--ink);
+    font-family:"Noto Naskh Arabic","Noto Sans Arabic","Segoe UI",system-ui,sans-serif;user-select:none}
+  #app{display:flex;flex-direction:column;height:100%;height:100dvh;
+    background:radial-gradient(120% 65% at 50% 10%,#241d38 0%,#151220 55%,#0d0b13 100%)}
+  header{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;gap:8px;flex:0 0 auto}
+  .pill{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.09);border-radius:14px;
+    padding:4px 12px;font-size:13px;color:var(--dim)}
+  .pill b{color:var(--ink);font-size:16px;margin-inline-start:5px}
+  .ibtn{width:40px;height:40px;border-radius:14px;border:1px solid rgba(255,255,255,.1);
+    background:rgba(255,255,255,.07);color:var(--ink);font-size:17px;display:grid;place-items:center;cursor:pointer}
+  #board{position:relative;flex:1 1 auto;min-height:0}
+  canvas{display:block;width:100%;height:100%;touch-action:none}
+  .hint{position:absolute;left:0;right:0;bottom:26px;text-align:center;color:var(--dim);font-size:14px;
+    pointer-events:none;transition:opacity .4s}
+  .overlay{position:fixed;inset:0;background:rgba(10,8,16,.74);display:grid;place-items:center;padding:24px;
+    backdrop-filter:blur(6px);z-index:6;opacity:0;pointer-events:none;transition:opacity .25s}
+  .overlay.on{opacity:1;pointer-events:auto}
+  .card{width:100%;max-width:340px;background:linear-gradient(180deg,#2a2340,#1d1830);
+    border:1px solid rgba(255,255,255,.12);border-radius:22px;padding:22px;text-align:center;
+    box-shadow:0 24px 60px rgba(0,0,0,.5)}
+  .card h2{margin:0 0 6px;font-size:23px}
+  .card p{margin:0 0 16px;color:var(--dim);font-size:14px}
+  .stats{display:flex;gap:10px;justify-content:center;margin-bottom:18px}
+  .stat{background:rgba(255,255,255,.06);border-radius:14px;padding:10px 16px;min-width:86px}
+  .stat span{display:block;color:var(--dim);font-size:12px}
+  .stat b{font-size:20px}
+  button.big{width:100%;border:0;border-radius:14px;padding:13px;font-size:17px;font-weight:800;color:#191322;
+    background:linear-gradient(180deg,var(--gold),#f0a93b);box-shadow:0 12px 26px rgba(240,169,59,.28);
+    cursor:pointer;font-family:inherit}
+  #mark{position:fixed;bottom:5px;left:10px;font-size:10px;color:rgba(255,255,255,.22);letter-spacing:2px}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <button class="ibtn" id="restart" aria-label="من جديد">⟲</button>
+    <div class="pill">النتيجة<b id="sc">0</b></div>
+    <div class="pill">أفضل<b id="bs">0</b></div>
+    <button class="ibtn" id="sound" aria-label="الصوت">🔊</button>
+  </header>
+  <div id="board">
+    <canvas id="cv"></canvas>
+    <div class="hint" id="hint">دوس في أي مكان ترمي السكينة</div>
+  </div>
+</div>
+<div class="overlay" id="over"><div class="card">
+  <h2 id="overTitle">خبطت في سكينة!</h2>
+  <p id="overSub">جرب تاني وخلي بالك من المسافات</p>
+  <div class="stats">
+    <div class="stat"><span>النتيجة</span><b id="overScore">0</b></div>
+    <div class="stat"><span>أفضل</span><b id="overBest">0</b></div>
+  </div>
+  <button class="big" id="againBtn">من جديد</button>
+</div></div>
+<div id="mark">PIXORA</div>
+<script>
+(function(){
+"use strict";
+var cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+var DPR=Math.min(2,window.devicePixelRatio||1);
+var W=0,H=0;
+
+var S={score:0,best:0,angle:0,speed:0.9,dir:1,knives:[],flying:null,parts:[],shake:0,
+       over:false,t:0,hit:null,muted:false,thrown:0};
+
+/* ---------- audio ---------- */
+var AC=null;
+function ac(){ if(!AC){ try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ AC=null; } }
+  if(AC&&AC.state==='suspended'){ try{ AC.resume(); }catch(e){} } return AC; }
+function tone(freq,dur,type,vol,slideTo,delay){
+  if(S.muted) return; var a=ac(); if(!a) return;
+  var t0=a.currentTime+(delay||0), o=a.createOscillator(), g=a.createGain();
+  o.type=type||'sine'; o.frequency.setValueAtTime(freq,t0);
+  if(slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(30,slideTo),t0+dur);
+  g.gain.setValueAtTime(0.0001,t0);
+  g.gain.exponentialRampToValueAtTime(vol||0.12,t0+0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
+  o.connect(g); g.connect(a.destination); o.start(t0); o.stop(t0+dur+0.03);
+}
+function sndThrow(){ tone(700,0.08,'sine',0.07,1400); }
+function sndStick(){ tone(180,0.10,'square',0.11,90); tone(900,0.05,'triangle',0.05,600,0.01); }
+function sndHit(){ tone(120,0.30,'sawtooth',0.16,60); tone(70,0.35,'square',0.10,40,0.02); }
+function sndStage(){ [523,659,784].forEach(function(f,i){ tone(f,0.16,'triangle',0.10,null,i*0.08); }); }
+function buzz(ms){ if(!S.muted&&navigator.vibrate) try{ navigator.vibrate(ms); }catch(e){} }
+
+/* ---------- storage ---------- */
+function loadBest(){ try{ return parseInt(localStorage.getItem('px_knives_best')||'0',10)||0; }catch(e){ return 0; } }
+function saveBest(v){ try{ localStorage.setItem('px_knives_best',String(v)); }catch(e){} }
+function loadMute(){ try{ return localStorage.getItem('px_knives_muted')==='1'; }catch(e){ return false; } }
+function saveMute(v){ try{ localStorage.setItem('px_knives_muted',v?'1':'0'); }catch(e){} }
+
+/* ---------- layout ---------- */
+var G={};
+function layout(){
+  var r=document.getElementById('board').getBoundingClientRect();
+  W=Math.max(200,Math.round(r.width)); H=Math.max(200,Math.round(r.height));
+  cv.width=Math.round(W*DPR); cv.height=Math.round(H*DPR);
+  G.cx=Math.round(W/2);
+  G.cy=Math.round(H*0.33);
+  G.R=Math.round(Math.min(W*0.30, H*0.15));
+  G.throwY=Math.round(H-84);
+  G.kw=Math.max(7,Math.round(G.R*0.075));      /* knife half width */
+  G.kh=Math.round(G.R*0.50);                   /* knife length */
+  G.maxAngle=Math.asin(Math.min(0.9,(G.kw*2.05)/G.R)); /* minimum angular gap */
+}
+
+/* ---------- game ---------- */
+function reset(){
+  S.score=0; S.angle=0; S.speed=0.9; S.dir=1; S.knives=[]; S.flying=null; S.parts=[];
+  S.shake=0; S.over=false; S.hit=null; S.thrown=0; S.beat=false;
+  document.getElementById('over').classList.remove('on');
+  document.getElementById('hint').style.opacity='1';
+  hud();
+}
+function hud(){
+  document.getElementById('sc').textContent=S.score;
+  document.getElementById('bs').textContent=S.best;
+}
+function norm(a){ a=a%(Math.PI*2); if(a<0) a+=Math.PI*2; return a; }
+function angDiff(a,b){ var d=Math.abs(norm(a)-norm(b)); return Math.min(d, Math.PI*2-d); }
+
+function throwKnife(){
+  if(S.over||S.flying) return;
+  S.flying={t:0, y0:G.throwY};
+  sndThrow();
+  document.getElementById('hint').style.opacity='0';
+}
+
+function land(){
+  var local=norm(Math.PI/2 - S.angle);    /* the blade hits the bottom of the log */
+  var clash=false;
+  for(var i=0;i<S.knives.length;i++) if(angDiff(local,S.knives[i])<G.maxAngle*0.95){ clash=true; break; }
+  var hx=G.cx, hy=G.cy+G.R;
+  if(clash){
+    S.over=true; S.shake=1; S.hit={x:hx,y:hy,t:0};
+    sndHit(); buzz(60);
+    S.best=Math.max(S.best,S.score); saveBest(S.best);
+    setTimeout(function(){
+      document.getElementById('overScore').textContent=S.score;
+      document.getElementById('overBest').textContent=S.best;
+      document.getElementById('overTitle').textContent = S.beat ? 'أحسن نتيجة!' : 'خبطت في سكينة!';
+      document.getElementById('over').classList.add('on');
+    },480);
+    return;
+  }
+  S.knives.push(local);
+  S.score++; S.thrown++;
+  if(S.score>S.best){ S.best=S.score; S.beat=true; saveBest(S.best); }
+  sndStick(); buzz(8);
+  S.shake=Math.max(S.shake,0.45);
+  for(var k=0;k<7;k++){
+    var a=Math.random()*Math.PI*2, sp=40+Math.random()*90;
+    S.parts.push({x:hx,y:hy,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:0.4+Math.random()*0.3,size:1.5+Math.random()*2.5});
+  }
+  if(S.score%5===0){
+    S.speed=Math.min(3.0,S.speed+0.22);
+    if(S.score%10===0) S.dir*=-1;
+    sndStage();
+  }
+  hud();
+}
+
+/* ---------- draw ---------- */
+function drawKnife(x,y,angle,scale){
+  scale=scale||1;
+  var w=G.kw*scale, h=G.kh*scale;
+  ctx.save(); ctx.translate(x,y); ctx.rotate(angle);
+  /* blade */
+  ctx.beginPath();
+  ctx.moveTo(0,0); ctx.lineTo(w*0.55,-h*0.55); ctx.lineTo(w*0.55,-h); ctx.lineTo(-w*0.55,-h);
+  ctx.lineTo(-w*0.55,-h*0.55); ctx.closePath();
+  var g=ctx.createLinearGradient(-w,0,w,0);
+  g.addColorStop(0,'#c9d3e6'); g.addColorStop(.5,'#f2f6ff'); g.addColorStop(1,'#9aa6bd');
+  ctx.fillStyle=g; ctx.fill();
+  ctx.strokeStyle='rgba(0,0,0,.35)'; ctx.lineWidth=1; ctx.stroke();
+  /* handle */
+  ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-w*0.5,-h*0.30,w,h*0.32,w*0.4) : ctx.rect(-w*0.5,-h*0.30,w,h*0.32);
+  ctx.fillStyle='#3c3450'; ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,.18)'; ctx.stroke();
+  ctx.restore();
+}
+
+function drawLog(){
+  var R=G.R;
+  ctx.save();
+  ctx.shadowColor='rgba(0,0,0,.55)'; ctx.shadowBlur=26; ctx.shadowOffsetY=10;
+  ctx.beginPath(); ctx.arc(G.cx,G.cy,R,0,7);
+  var g=ctx.createRadialGradient(G.cx-R*0.3,G.cy-R*0.35,R*0.15,G.cx,G.cy,R);
+  g.addColorStop(0,'#8a6a45'); g.addColorStop(.65,'#6b4f31'); g.addColorStop(1,'#4a3521');
+  ctx.fillStyle=g; ctx.fill();
+  ctx.shadowColor='transparent';
+  ctx.strokeStyle='rgba(255,255,255,.14)'; ctx.lineWidth=2; ctx.stroke();
+  /* rings */
+  ctx.save(); ctx.beginPath(); ctx.arc(G.cx,G.cy,R,0,7); ctx.clip();
+  ctx.translate(G.cx,G.cy); ctx.rotate(S.angle);
+  for(var i=1;i<=4;i++){
+    ctx.beginPath(); ctx.arc(0,0,R*(i/5),0,7);
+    ctx.strokeStyle='rgba(0,0,0,.16)'; ctx.lineWidth=2; ctx.stroke();
+  }
+  /* grain */
+  ctx.strokeStyle='rgba(0,0,0,.10)'; ctx.lineWidth=1;
+  for(var k=-R;k<R;k+=Math.max(10,R*0.14)){
+    ctx.beginPath(); ctx.moveTo(k,-R); ctx.lineTo(k+18,R); ctx.stroke();
+  }
+  ctx.restore();
+  /* centre bolt */
+  ctx.beginPath(); ctx.arc(G.cx,G.cy,R*0.14,0,7);
+  ctx.fillStyle='#2c2338'; ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,.2)'; ctx.lineWidth=1.5; ctx.stroke();
+  ctx.restore();
+}
+
+function frame(ts){
+  var dt=Math.min(0.05,(ts-S.t)/1000||0.016); S.t=ts;
+  if(!S.over) S.angle+=S.speed*S.dir*dt;
+  if(S.shake>0) S.shake=Math.max(0,S.shake-dt*3);
+
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  ctx.clearRect(0,0,W,H);
+
+  var sh=S.shake>0?Math.sin(S.shake*70)*S.shake*8:0;
+  ctx.save(); ctx.translate(sh,0);
+
+  ctx.save();
+  var shg=ctx.createRadialGradient(G.cx,G.cy+G.R*1.25,G.R*0.2,G.cx,G.cy+G.R*1.25,G.R*1.15);
+  shg.addColorStop(0,'rgba(0,0,0,.35)'); shg.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=shg; ctx.beginPath(); ctx.ellipse(G.cx,G.cy+G.R*1.25,G.R*1.1,G.R*0.28,0,0,7); ctx.fill();
+  ctx.restore();
+
+  drawLog();
+
+  /* stuck knives */
+  for(var i=0;i<S.knives.length;i++){
+    var wa=S.knives[i]+S.angle;
+    var x=G.cx+Math.cos(wa)*G.R, y=G.cy+Math.sin(wa)*G.R;
+    drawKnife(x,y,wa-Math.PI/2);
+  }
+
+  /* flying knife */
+  if(S.flying){
+    S.flying.t+=dt*6.5;
+    var t=Math.min(1,S.flying.t), e=t*t;
+    var ty=G.cy+G.R;
+    var y=S.flying.y0+(ty-S.flying.y0)*e;
+    drawKnife(G.cx,y,0);
+    if(t>=1){ S.flying=null; land(); }
+  } else if(!S.over){
+    drawKnife(G.cx,G.throwY,0);
+  }
+
+  /* particles */
+  for(var i=S.parts.length-1;i>=0;i--){
+    var p=S.parts[i]; p.life-=dt;
+    if(p.life<=0){ S.parts.splice(i,1); continue; }
+    p.vy+=600*dt; p.x+=p.vx*dt; p.y+=p.vy*dt;
+    ctx.globalAlpha=Math.max(0,Math.min(1,p.life*2));
+    ctx.fillStyle='#d8c9a6'; ctx.beginPath(); ctx.arc(p.x,p.y,p.size,0,7); ctx.fill();
+    ctx.globalAlpha=1;
+  }
+
+  /* clash flash */
+  if(S.hit){
+    S.hit.t+=dt;
+    if(S.hit.t<0.5){
+      ctx.globalAlpha=Math.max(0,1-S.hit.t*2);
+      ctx.strokeStyle='#ff6b7a'; ctx.lineWidth=3;
+      ctx.beginPath(); ctx.arc(S.hit.x,S.hit.y,10+S.hit.t*90,0,7); ctx.stroke();
+      ctx.globalAlpha=1;
+    } else S.hit=null;
+  }
+  ctx.restore();
+  requestAnimationFrame(frame);
+}
+
+/* ---------- input ---------- */
+cv.addEventListener('pointerdown', function(e){ e.preventDefault(); throwKnife(); }, {passive:false});
+document.getElementById('restart').addEventListener('click', reset);
+document.getElementById('againBtn').addEventListener('click', reset);
+document.getElementById('sound').addEventListener('click', function(){
+  S.muted=!S.muted; saveMute(S.muted); this.textContent=S.muted?'🔇':'🔊';
+  if(!S.muted) sndThrow();
+});
+window.addEventListener('resize', function(){ layout(); });
+window.addEventListener('orientationchange', function(){ setTimeout(layout,220); });
+
+S.best=loadBest(); S.muted=loadMute();
+document.getElementById('sound').textContent=S.muted?'🔇':'🔊';
+layout(); reset();
+requestAnimationFrame(frame);
+
+window.__px={S:S,G:G,throwKnife:throwKnife,reset:reset,layout:layout,angDiff:angDiff,
+  get W(){return W;}, get H(){return H;}};
+})();
+</script>
+</body>
+</html>
