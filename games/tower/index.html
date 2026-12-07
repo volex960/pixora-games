@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#0e0c16">
-<title>برج — انزل لتحت</title>
+<meta name="theme-color" content="#14101f">
+<title>برج — PIXORA</title>
 <style>
   :root{--bg:#0e0c16;--ink:#f4f0ff;--dim:#9d93b8;--gold:#ffc861;--red:#ff5f6d}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -39,6 +39,39 @@
     cursor:pointer;font-family:inherit}
   #mark{position:fixed;bottom:5px;left:10px;font-size:10px;color:rgba(255,255,255,.22);letter-spacing:2px;z-index:4}
   #flash{position:fixed;inset:0;background:#ff5f6d;opacity:0;pointer-events:none;z-index:5;transition:opacity .18s}
+</style>
+<style>
+:root{--gold2:#f0a93b;--panel:#1b1529;--panel2:#251c3a;--line:rgba(255,255,255,.12)}
+header{padding:calc(10px + env(safe-area-inset-top)) 12px 6px}
+.pill{background:rgba(20,16,32,.62);border:1px solid rgba(255,255,255,.12);border-radius:999px;
+  padding:6px 14px;font-size:13px;font-weight:700;color:var(--dim);white-space:nowrap;pointer-events:auto}
+.pill b{color:var(--ink);font-size:17px;font-weight:800;margin-inline-start:5px}
+.ibtn{width:42px;height:42px;padding:0;border-radius:14px;font-size:18px;line-height:1;cursor:pointer;
+  background:rgba(20,16,32,.62);border:1px solid rgba(255,255,255,.12);color:var(--ink);
+  display:grid;place-items:center;text-decoration:none;pointer-events:auto;font-family:inherit}
+.ibtn:active{transform:scale(.93)}
+.overlay{background:rgba(8,6,14,.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:22px}
+.card{max-width:340px;background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);
+  border-radius:24px;padding:24px 22px;box-shadow:0 30px 70px rgba(0,0,0,.6)}
+.card h2{font-size:25px;font-weight:800;margin:0 0 6px}
+.card p{font-size:15px;line-height:1.6;margin:0 0 16px;color:var(--dim)}
+.stats{gap:10px;margin-bottom:18px}
+.stat{background:rgba(255,255,255,.06);border-radius:16px;padding:10px 16px;min-width:88px;font-size:13px;color:var(--dim)}
+.stat span{display:block;font-size:12px}
+.stat b{display:block;font-size:22px;font-weight:800;margin-top:2px;color:var(--ink)}
+button.big,button.primary{width:100%;border:0;border-radius:16px;padding:15px;font-size:17px;font-weight:800;
+  color:#191322;background:linear-gradient(180deg,var(--gold),var(--gold2));cursor:pointer;
+  box-shadow:0 12px 26px rgba(240,169,59,.28);font-family:inherit}
+button.big:active,button.primary:active{transform:translateY(1px)}
+button.ghost{width:100%;border:1px solid rgba(255,255,255,.16);background:transparent;color:var(--ink);
+  border-radius:16px;padding:13px;font-size:15px;font-weight:700;margin-top:10px;cursor:pointer;font-family:inherit}
+.px-hide{display:none!important}
+.px-badge{display:inline-block;margin-bottom:10px;font-size:10px;letter-spacing:4px;color:rgba(255,255,255,.35);font-weight:800}
+.px-how{margin:14px 0 0!important;font-size:13.5px!important;line-height:1.85!important;color:var(--dim)!important}
+.px-rec{display:none;margin:0 0 14px;padding:8px 12px;border-radius:999px;font-size:13px;font-weight:800;
+  color:#ffd98a;background:rgba(255,200,97,.10);border:1px solid rgba(255,200,97,.42)}
+.px-rec.on{display:block;animation:pxpop .35s ease-out}
+@keyframes pxpop{0%{transform:scale(.82);opacity:0}100%{transform:scale(1);opacity:1}}
 </style>
 </head>
 <body>
@@ -96,7 +129,7 @@ var G={};
 var AC=null;
 function ac(){ if(!AC){ try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ AC=null; } }
   if(AC&&AC.state==='suspended'){ try{ AC.resume(); }catch(e){} } return AC; }
-function tone(freq,dur,type,vol,slideTo,delay){
+function tone(freq,dur,type,vol,slideTo,delay){ if(window.__pxMuted) return;
   if(S.muted) return; var a=ac(); if(!a) return;
   var t0=a.currentTime+(delay||0), o=a.createOscillator(), g=a.createGain();
   o.type=type||'sine'; o.frequency.setValueAtTime(freq,t0);
@@ -350,6 +383,7 @@ function resize(){
 function frame(){
   requestAnimationFrame(frame);
   if(!G.inited) return;
+  if(window.__pxPaused){ clock.getDelta(); return; }
   var dt=Math.min(0.033,clock.getDelta());
   if(!S.over){
     if(!S.running && S.y<-0.05) S.running=true;
@@ -428,6 +462,136 @@ function boot(){
   requestAnimationFrame(frame);
 }
 window.__bootTower=boot;
+})();
+</script>
+<script>window.PXCFG={"id": "tower", "name": "برج", "sub": "انزل لتحت بالكرة", "how": "اسحب يمين وشمال تلف البرج، وخلي الفتحة تحت الكرة عشان تعدّي. الجزء الأحمر يوقّفك.", "best": "#bs", "score": "#sc", "over": "#over", "start": "reset()", "record": true};</script>
+<script>
+(function(){
+  "use strict";
+  var C = window.PXCFG || {};
+  var HUB = "https://volex960.github.io/pixora-games/";
+  var KEY = "px_" + (C.id || "game") + "_muted";
+  var muted = false;
+  try { muted = localStorage.getItem(KEY) === "1"; } catch(e){}
+
+  var AC = null;
+  function ac(){
+    if(!AC){ try { AC = new (window.AudioContext||window.webkitAudioContext)(); } catch(e){ AC = null; } }
+    if(AC && AC.state === "suspended"){ try { AC.resume(); } catch(e){} }
+    return AC;
+  }
+  function blip(f, d, type, v, to, delay){
+    if(muted) return;
+    var a = ac(); if(!a) return;
+    var t0 = a.currentTime + (delay||0);
+    var o = a.createOscillator(), g = a.createGain();
+    o.type = type || "triangle";
+    o.frequency.setValueAtTime(f, t0);
+    if(to) o.frequency.exponentialRampToValueAtTime(to, t0 + d);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(v || 0.09, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+    o.connect(g); g.connect(a.destination);
+    o.start(t0); o.stop(t0 + d + 0.04);
+  }
+  function jingle(){ [523,659,784,1046].forEach(function(f,i){ blip(f, 0.20, "triangle", 0.10, null, i*0.09); }); }
+  function buzz(ms){ if(muted) return; try { if(navigator.vibrate) navigator.vibrate(ms); } catch(e){} }
+
+  function sync(){
+    window.__pxMuted = muted;
+    try { if(window.S && typeof window.S === "object") window.S.muted = muted; } catch(e){}
+    var b = document.getElementById("px-sound");
+    if(b){ b.textContent = muted ? "🔇" : "🔊"; b.setAttribute("aria-label", muted ? "شغّل الصوت" : "اقفل الصوت"); }
+  }
+
+  function q(s){ try { return s ? document.querySelector(s) : null; } catch(e){ return null; } }
+  function txt(s){ var e = q(s); return e ? e.textContent : ""; }
+  function num(s){ var v = parseInt(String(txt(s)).replace(/[^0-9]/g,""), 10); return isNaN(v) ? 0 : v; }
+
+  /* header controls */
+  var header = q("header");
+  var oldSound = document.getElementById("sound");
+  var snd = document.createElement("button");
+  snd.type = "button"; snd.id = "px-sound"; snd.className = "ibtn"; snd.textContent = "🔊";
+  snd.addEventListener("click", function(e){
+    e.preventDefault();
+    muted = !muted;
+    try { localStorage.setItem(KEY, muted ? "1" : "0"); } catch(err){}
+    sync();
+    if(!muted) blip(660, 0.09, "triangle", 0.09, 880);
+  });
+  var home = document.createElement("a");
+  home.id = "px-home"; home.className = "ibtn"; home.textContent = "⌂";
+  home.href = HUB; home.setAttribute("aria-label", "كل الألعاب");
+  if(oldSound){ oldSound.className += " px-hide"; oldSound.parentNode.insertBefore(snd, oldSound.nextSibling); oldSound.parentNode.insertBefore(home, snd.nextSibling); }
+  else if(header){ header.appendChild(snd); header.appendChild(home); }
+  else { document.body.appendChild(snd); document.body.appendChild(home); }
+
+  /* start screen */
+  var ov = document.createElement("div");
+  ov.className = "overlay on"; ov.id = "px-start";
+  var bestBlock = C.best ? '<div class="stats"><div class="stat"><span>أفضل نتيجة</span><b id="px-best">' + (txt(C.best) || "0") + '</b></div></div>' : "";
+  ov.innerHTML = '<div class="card">'
+    + '<div class="px-badge">PIXORA</div>'
+    + '<h2>' + (C.name || "") + '</h2>'
+    + '<p>' + (C.sub || "") + '</p>'
+    + bestBlock
+    + '<button class="primary" id="px-go">ابدأ اللعب</button>'
+    + (C.how ? '<p class="px-how">' + C.how + '</p>' : "")
+    + '<button class="ghost" id="px-all">باقي الألعاب</button>'
+    + '</div>';
+  document.body.appendChild(ov);
+
+  /* record badge inside the game-over card */
+  var recEl = null, prevBest = 0;
+  var overEl = q(C.over);
+  if(overEl && C.record){
+    var card = overEl.querySelector(".card");
+    if(card){
+      recEl = document.createElement("div");
+      recEl.className = "px-rec"; recEl.id = "px-rec"; recEl.textContent = "🏆 رقم قياسي جديد";
+      card.insertBefore(recEl, card.querySelector("button") || null);
+      var all = document.createElement("button");
+      all.type = "button"; all.className = "ghost"; all.textContent = "باقي الألعاب";
+      all.addEventListener("click", function(){ location.href = HUB; });
+      card.appendChild(all);
+    }
+  }
+
+  function startGame(){
+    ov.classList.remove("on");
+    setTimeout(function(){ if(ov.parentNode) ov.parentNode.removeChild(ov); }, 300);
+    window.__pxPaused = false;
+    prevBest = C.best ? num(C.best) : 0;
+    if(recEl) recEl.className = "px-rec";
+    try { if(C.start) (new Function(C.start))(); } catch(e){}
+    blip(520, 0.10, "triangle", 0.10, 780);
+    buzz(12);
+    ac();
+  }
+  document.getElementById("px-go").addEventListener("click", startGame);
+  document.getElementById("px-all").addEventListener("click", function(){ location.href = HUB; });
+
+  if(overEl){
+    var was = false;
+    new MutationObserver(function(){
+      var on = overEl.classList.contains("on");
+      if(on && !was){
+        if(recEl && C.best && num(C.score) > prevBest){ recEl.className = "px-rec on"; jingle(); buzz(30); }
+      }
+      if(!on && was && C.best){ prevBest = num(C.best); }
+      was = on;
+    }).observe(overEl, { attributes: true, attributeFilter: ["class"] });
+  }
+
+  /* soft click on every button */
+  document.addEventListener("pointerdown", function(e){
+    var t = e.target;
+    if(t && t.closest && t.closest("button,a") && t.id !== "px-go") blip(720, 0.05, "sine", 0.05);
+  }, true);
+
+  window.__pxPaused = true;
+  sync();
 })();
 </script>
 </body>
