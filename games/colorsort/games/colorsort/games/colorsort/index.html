@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#16121f">
+<title>فرز الألوان — PIXORA</title>
+<style>
+  :root{
+    --bg:#16121f; --bg2:#1f1830; --ink:#f4f0ff; --dim:#a99fc4;
+    --cyan:#39d0d8; --pink:#ff5fa2; --gold:#ffc861;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);
+    font-family:"Noto Naskh Arabic","Noto Sans Arabic","Segoe UI",system-ui,-apple-system,sans-serif;
+    -webkit-user-select:none;user-select:none;touch-action:none;overscroll-behavior:none}
+  #app{position:fixed;inset:0;display:flex;flex-direction:column}
+  header{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 8px}
+  .pill{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);
+    border-radius:999px;padding:7px 14px;font-size:15px;font-weight:700;color:var(--dim);white-space:nowrap}
+  .pill b{color:var(--ink);font-size:17px;margin-inline-start:4px}
+  .spacer{flex:1}
+  button.icon{width:42px;height:42px;border-radius:14px;border:1px solid rgba(255,255,255,.14);
+    background:rgba(255,255,255,.07);color:var(--ink);font-size:19px;line-height:1;cursor:pointer;
+    display:grid;place-items:center;transition:transform .12s,background .15s}
+  button.icon:active{transform:scale(.92);background:rgba(255,255,255,.16)}
+  button.icon:disabled{opacity:.35}
+  #board{flex:1;position:relative;min-height:0}
+  canvas{display:block;width:100%;height:100%;touch-action:none}
+  footer{display:flex;align-items:center;justify-content:center;gap:8px;
+    padding:6px 14px calc(10px + env(safe-area-inset-bottom));min-height:34px}
+  #msg{font-size:14px;color:var(--dim);text-align:center;transition:opacity .2s}
+  #msg.warn{color:var(--gold)}
+  .brand{position:absolute;bottom:calc(4px + env(safe-area-inset-bottom));left:12px;
+    font-size:11px;letter-spacing:3px;color:rgba(255,255,255,.22);font-weight:800}
+  .overlay{position:absolute;inset:0;display:grid;place-items:center;padding:24px;
+    background:rgba(10,8,16,.72);backdrop-filter:blur(6px);z-index:5;opacity:0;pointer-events:none;
+    transition:opacity .25s}
+  .overlay.on{opacity:1;pointer-events:auto}
+  .card{background:linear-gradient(180deg,#251c3a,#1b1529);border:1px solid rgba(255,255,255,.12);
+    border-radius:24px;padding:26px 24px;max-width:340px;width:100%;text-align:center;
+    box-shadow:0 30px 70px rgba(0,0,0,.6)}
+  .card h2{margin:0 0 6px;font-size:26px}
+  .card p{margin:0 0 18px;color:var(--dim);font-size:15px;line-height:1.7}
+  .card .stats{display:flex;gap:10px;justify-content:center;margin-bottom:18px}
+  .card .stats div{background:rgba(255,255,255,.06);border-radius:14px;padding:8px 14px;font-size:14px;color:var(--dim)}
+  .card .stats b{display:block;color:var(--ink);font-size:20px;margin-top:2px}
+  button.primary{width:100%;border:0;border-radius:16px;padding:15px;font-size:17px;font-weight:800;
+    color:#191322;background:linear-gradient(180deg,var(--gold),#f0a93b);cursor:pointer;
+    box-shadow:0 12px 26px rgba(240,169,59,.28)}
+  button.primary:active{transform:translateY(1px)}
+  button.ghost{width:100%;border:1px solid rgba(255,255,255,.16);background:transparent;color:var(--ink);
+    border-radius:16px;padding:13px;font-size:15px;font-weight:700;margin-top:10px;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="pill">المستوى<b id="lvl">1</b></div>
+    <div class="pill">حركات<b id="mv">0</b></div>
+    <div class="spacer"></div>
+    <button class="icon" id="undo" title="تراجع">↶</button>
+    <button class="icon" id="restart" title="من الأول">↻</button>
+  </header>
+  <div id="board">
+    <canvas id="c"></canvas>
+    <div class="brand">PIXORA</div>
+  </div>
+  <footer><div id="msg">دوس على أنبوبة، وبعدين على الأنبوبة اللي تحب تصب فيها</div></footer>
+  <div class="overlay" id="win">
+    <div class="card">
+      <h2 id="winTitle">برافو!</h2>
+      <p id="winSub">خلصت المستوى</p>
+      <div class="stats">
+        <div>حركات<b id="winMoves">0</b></div>
+        <div>أقل حركات<b id="winBest">-</b></div>
+      </div>
+      <button class="primary" id="nextBtn">المستوى اللي بعده</button>
+      <button class="ghost" id="againBtn">أعيد نفس المستوى</button>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+"use strict";
+/* ---------------- constants ---------------- */
+var CAP = 4;
+var PALETTE = ['#e8505b','#f5a623','#f7d038','#43c07a','#2fb6c4','#4b7bf5','#8b5cf6','#e26bd0','#b07d52','#9aa7b4'];
+var LS_LVL = 'px_colorsort_level', LS_BEST = 'px_colorsort_best';
+
+var cv = document.getElementById('c');
+var ctx = cv.getContext('2d');
+var elLvl = document.getElementById('lvl'), elMv = document.getElementById('mv');
+var elMsg = document.getElementById('msg');
+var elWin = document.getElementById('win');
+var elWinMoves = document.getElementById('winMoves'), elWinBest = document.getElementById('winBest');
+var elWinTitle = document.getElementById('winTitle'), elWinSub = document.getElementById('winSub');
+var btnUndo = document.getElementById('undo'), btnRestart = document.getElementById('restart');
+
+var DPR = 1, W = 0, H = 0;
+var G = {
+  level: 1, tubes: [], start: [], selected: -1, moves: 0,
+  history: [], anim: null, won: false, seed: 1,
+  layout: [], shake: 0, sparkles: [], t: 0
+};
+
+/* ---------------- helpers ---------------- */
+function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
+function rr(g,x,y,w,h,r){
+  if (w <= 0 || h <= 0) return;
+  r = Math.max(0, Math.min(r, w/2, h/2));
+  g.beginPath();
+  g.moveTo(x+r,y); g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r);
+  g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath();
+}
+function mulberry(seed){
+  var a = seed >>> 0;
+  return function(){
+    a = (a + 0x6D2B79F5) >>> 0;
+    var t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/* ---------------- audio ---------------- */
+var AC = null;
+function ac(){
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch(e) { AC = null; } }
+  return AC;
+}
+function tone(freq, dur, type, gain, slideTo){
+  var a = ac(); if (!a) return;
+  var o = a.createOscillator(), g = a.createGain();
+  o.type = type || 'sine'; o.frequency.value = freq;
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, a.currentTime + dur);
+  g.gain.value = 0;
+  g.gain.linearRampToValueAtTime(gain || 0.14, a.currentTime + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + dur);
+  o.connect(g); g.connect(a.destination);
+  o.start(); o.stop(a.currentTime + dur + 0.02);
+}
+function sndSelect(){ tone(520, 0.09, 'triangle', 0.10, 660); }
+function sndPour(){
+  var a = ac(); if (!a) return;
+  var len = Math.floor(a.sampleRate * 0.26);
+  var buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
+  for (var i=0;i<len;i++){ d[i] = (Math.random()*2-1) * Math.pow(1 - i/len, 2.2); }
+  var src = a.createBufferSource(); src.buffer = buf;
+  var f = a.createBiquadFilter(); f.type='bandpass'; f.frequency.value = 900; f.Q.value = 1.1;
+  f.frequency.linearRampToValueAtTime(1900, a.currentTime + 0.24);
+  var g = a.createGain(); g.gain.value = 0.10;
+  src.connect(f); f.connect(g); g.connect(a.destination); src.start();
+}
+function sndNope(){ tone(150, 0.12, 'sine', 0.10, 110); }
+function sndTubeDone(){ tone(880, 0.10, 'triangle', 0.09, 1180); setTimeout(function(){ tone(1320, 0.12, 'triangle', 0.07); }, 70); }
+function sndWin(){
+  var notes = [523,659,784,1046];
+  notes.forEach(function(f,i){ setTimeout(function(){ tone(f, 0.22, 'triangle', 0.11); }, i*95); });
+}
+
+/* ---------------- level generation ---------------- */
+function levelSpec(n){
+  var colors = clamp(3 + Math.floor((n - 1) / 2), 3, PALETTE.length);
+  var empties = n < 8 ? 2 : (n < 18 ? 2 : 3);
+  var shuffles = 10 + n * 3;
+  return { colors: colors, empties: empties, shuffles: shuffles };
+}
+function canon(tubes){
+  var a = [];
+  for (var i = 0; i < tubes.length; i++) a.push(tubes[i].join(','));
+  a.sort();
+  return a.join('|');
+}
+/* breadth-first solver: returns the number of moves, or null if it gives up */
+function solveTubes(tubes, cap){
+  if (isSolved(tubes)) return 0;
+  var q = [tubes], dist = [0], seen = {}, head = 0, nodes = 0;
+  seen[canon(tubes)] = 1;
+  while (head < q.length && nodes++ < (cap || 25000)) {
+    var cur = q[head], d0 = dist[head]; head++;
+    for (var a = 0; a < cur.length; a++) {
+      if (!cur[a].length) continue;
+      for (var b = 0; b < cur.length; b++) {
+        if (a === b) continue;
+        var A = cur[a], B = cur[b];
+        if (B.length >= CAP) continue;
+        if (B.length && B[B.length-1] !== A[A.length-1]) continue;
+        var amount = Math.min(topRun(A), CAP - B.length);
+        if (amount === A.length && !B.length) continue;
+        var nt = [], i2;
+        for (i2 = 0; i2 < cur.length; i2++) nt.push(cur[i2].slice());
+        var moved = nt[a].splice(nt[a].length - amount, amount);
+        for (i2 = 0; i2 < moved.length; i2++) nt[b].push(moved[i2]);
+        if (isSolved(nt)) return d0 + 1;
+        var k = canon(nt);
+        if (seen[k]) continue;
+        seen[k] = 1; q.push(nt); dist.push(d0 + 1);
+      }
+    }
+  }
+  return null;
+}
+function genLevel(n){
+  var spec = levelSpec(n);
+  var targetMoves = Math.min(170, 14 + Math.round(n * 5));
+  var attempt = 0, best = null, bestFrag = -1;
+  while (attempt < 24) {
+    var rnd = mulberry(9871 + n * 7771 + attempt * 1319);
+    var tubes = [], c, e;
+    for (c = 0; c < spec.colors; c++) tubes.push([c, c, c, c]);
+    for (e = 0; e < spec.empties; e++) tubes.push([]);
+    /* reverse play from the solved position: every such move is a legal pour backwards,
+       so the result is guaranteed solvable, and enough of them make it hard */
+    var made = 0, guard = 0;
+    while (made < targetMoves && guard++ < targetMoves * 60) {
+      var from = -1, to = -1, i;
+      /* source: a tube that still has liquid */
+      var srcCand = [];
+      for (i = 0; i < tubes.length; i++) if (tubes[i].length) srcCand.push(i);
+      from = srcCand[Math.floor(rnd() * srcCand.length)];
+      if (from === undefined) break;
+      var spaceCand = [];
+      for (i = 0; i < tubes.length; i++) if (i !== from && tubes[i].length < CAP) spaceCand.push(i);
+      if (!spaceCand.length) break;
+      to = spaceCand[Math.floor(rnd() * spaceCand.length)];
+      var runLen = topRun(tubes[from]);
+      var room = CAP - tubes[to].length;
+      var k = 1 + Math.floor(rnd() * Math.min(runLen, room));
+      for (i = 0; i < k; i++) tubes[to].push(tubes[from].pop());
+      made++;
+    }
+    attempt++;
+    if (made < 6) continue;
+    if (isSolved(tubes)) continue;
+    var mono = 0, t2;
+    for (t2 = 0; t2 < tubes.length; t2++) if (tubes[t2].length === CAP && topRun(tubes[t2]) === CAP) mono++;
+    if (mono > 0) continue;                      /* nothing already finished */
+    /* fragmentation: how spread out each colour is */
+    var frag = 0, col, t3;
+    for (col = 0; col < spec.colors; col++) {
+      var cnt = 0;
+      for (t3 = 0; t3 < tubes.length; t3++) if (tubes[t3].indexOf(col) >= 0) cnt++;
+      frag += cnt;
+    }
+    var need = spec.colors * (2.2 + Math.min(0.9, n * 0.05));
+    if (frag < need) {
+      if (frag > bestFrag) { bestFrag = frag; best = { tubes: tubes.map(function(t){ return t.slice(); }), spec: spec, par: null }; }
+      continue;
+    }
+    best = { tubes: tubes.map(function(t){ return t.slice(); }), spec: spec, par: null }; bestFrag = frag;
+    if (frag >= spec.colors * 3.1) break;
+  }
+  if (!best) {
+    var fb = [], c3, e3;
+    for (c3 = 0; c3 < spec.colors; c3++) fb.push([c3, c3, c3, c3]);
+    for (e3 = 0; e3 < spec.empties; e3++) fb.push([]);
+    var r2 = mulberry(n * 31 + 7);
+    for (var g = 0; g < 30; g++) {
+      var f = Math.floor(r2() * fb.length), to2 = Math.floor(r2() * fb.length);
+      if (f === to2 || !fb[f].length || fb[to2].length >= CAP) continue;
+      fb[to2].push(fb[f].pop());
+    }
+    best = { tubes: fb, spec: spec, par: null };
+  }
+  return best;
+}
+function isSolved(tubes){
+  for (var i = 0; i < tubes.length; i++) {
+    var t = tubes[i];
+    if (!t.length) continue;
+    if (t.length !== CAP) return false;
+    for (var j = 1; j < t.length; j++) if (t[j] !== t[0]) return false;
+  }
+  return true;
+}
+function topRun(t){
+  if (!t.length) return 0;
+  var c = t[t.length-1], n = 1;
+  for (var i = t.length-2; i >= 0 && t[i] === c; i--) n++;
+  return n;
+}
+function canPour(tubes, a, b){
+  if (a === b) return false;
+  var A = tubes[a], B = tubes[b];
+  if (!A || !B || !A.length) return false;
+  if (B.length >= CAP) return false;
+  if (!B.length) return true;
+  return B[B.length-1] === A[A.length-1];
+}
+function anyMove(tubes){
+  for (var a = 0; a < tubes.length; a++)
+    for (var b = 0; b < tubes.length; b++)
+      if (canPour(tubes, a, b)) return true;
+  return false;
+}
+
+/* ---------------- layout ---------------- */
+function layout(){
+  var n = G.tubes.length;
+  if (!n || W < 40 || H < 40) { G.layout = []; return; }
+  var padX = 14, padY = 12;
+  var best = null;
+  for (var rows = 1; rows <= 3; rows++) {
+    var cols = Math.ceil(n / rows);
+    if ((rows - 1) * cols >= n) continue;
+    var cellW = (W - padX * (cols + 1)) / cols;
+    var cellH = (H - padY * (rows + 1)) / rows;
+    var tw = Math.min(cellW * 0.88, cellH * 0.40, 96);
+    if (tw < 24) continue;
+    if (!best || tw > best.tw) best = { rows: rows, cols: cols, tw: tw, cellW: cellW, cellH: cellH };
+  }
+  if (!best) best = { rows: 1, cols: n, tw: 28, cellW: W / n, cellH: H };
+
+  var tw = best.tw;
+  var th = Math.min(tw * 2.3, best.cellH * 0.80);
+  var gapY = Math.min(26, best.cellH * 0.10);
+  var blockH = best.rows * th + (best.rows - 1) * gapY;
+  var oy = (H - blockH) / 2;
+  G.layout = [];
+  for (var i = 0; i < n; i++) {
+    var r = Math.floor(i / best.cols), c = i % best.cols;
+    var rowCount = Math.min(best.cols, n - r * best.cols);
+    var rowW = rowCount * best.cellW;
+    var rowOx = (W - rowW) / 2;
+    var x = rowOx + c * best.cellW + (best.cellW - tw) / 2;
+    var y = oy + r * (th + gapY);
+    G.layout.push({ x: x, y: y, w: tw, h: th });
+  }
+  G.tubeW = tw; G.tubeH = th;
+}
+
+/* ---------------- drawing ---------------- */
+function drawTube(i, t){
+  var L = G.layout[i]; if (!L) return;
+  var sel = G.selected === i;
+  var lift = sel ? -Math.max(8, G.tubeH * 0.09) : 0;
+  var x = L.x, y = L.y + lift, w = L.w, h = L.h;
+  var r = Math.min(w * 0.42, 26);
+
+  ctx.save();
+  if (sel) {
+    ctx.shadowColor = 'rgba(255,200,97,.55)'; ctx.shadowBlur = 22;
+  }
+  /* glass body */
+  ctx.fillStyle = 'rgba(255,255,255,0.055)';
+  rr(ctx, x, y, w, h, r); ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = sel ? 'rgba(255,200,97,.9)' : 'rgba(255,255,255,0.22)';
+  rr(ctx, x, y, w, h, r); ctx.stroke();
+  ctx.restore();
+
+  /* liquid */
+  var innerX = x + 3, innerW = w - 6;
+  var innerBottom = y + h - 4;
+  var layerH = (h - 8) / CAP;
+  ctx.save();
+  rr(ctx, x + 3, y + 3, w - 6, h - 6, Math.max(4, r - 3)); ctx.clip();
+  for (var k = 0; k < t.length; k++) {
+    var ly = innerBottom - (k + 1) * layerH;
+    ctx.fillStyle = PALETTE[t[k] % PALETTE.length];
+    ctx.fillRect(innerX, ly, innerW, layerH + 0.6);
+    /* top surface highlight of the topmost layer */
+    if (k === t.length - 1) {
+      ctx.fillStyle = 'rgba(255,255,255,.22)';
+      var wob = Math.sin(G.t * 2.2 + i) * 1.2;
+      ctx.fillRect(innerX, ly + wob, innerW, 2);
+    }
+    /* subtle vertical shade for depth */
+    var grd = ctx.createLinearGradient(innerX, 0, innerX + innerW, 0);
+    grd.addColorStop(0, 'rgba(0,0,0,.22)');
+    grd.addColorStop(.35, 'rgba(255,255,255,.06)');
+    grd.addColorStop(1, 'rgba(0,0,0,.20)');
+    ctx.fillStyle = grd;
+    ctx.fillRect(innerX, ly, innerW, layerH + 0.6);
+  }
+  ctx.restore();
+
+  /* glass shine */
+  ctx.save();
+  rr(ctx, x + 3, y + 3, w - 6, h - 6, Math.max(4, r - 3)); ctx.clip();
+  var sh = ctx.createLinearGradient(x, 0, x + w, 0);
+  sh.addColorStop(0, 'rgba(255,255,255,.16)');
+  sh.addColorStop(.18, 'rgba(255,255,255,.03)');
+  sh.addColorStop(.72, 'rgba(255,255,255,0)');
+  sh.addColorStop(1, 'rgba(255,255,255,.07)');
+  ctx.fillStyle = sh; ctx.fillRect(x, y, w, h);
+  ctx.restore();
+
+  /* completed tube marker */
+  if (t.length === CAP && topRun(t) === CAP) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,200,97,.85)'; ctx.lineWidth = 2.5;
+    rr(ctx, x - 2, y - 2, w + 4, h + 4, r + 2); ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function drawStream(){
+  var a = G.anim; if (!a) return;
+  var p = a.t / a.dur;
+  var ease = 1 - Math.pow(1 - p, 3);
+  var A = G.layout[a.from], B = G.layout[a.to];
+  if (!A || !B) return;
+  var x1 = A.x + A.w / 2, y1 = A.y - Math.max(8, G.tubeH * 0.09) + 4;
+  var x2 = B.x + B.w / 2, y2 = B.y + 18;
+  var cx = (x1 + x2) / 2, cy = Math.min(y1, y2) - Math.max(30, G.tubeH * 0.35);
+  ctx.save();
+  ctx.strokeStyle = PALETTE[a.color % PALETTE.length];
+  ctx.lineWidth = Math.max(5, G.tubeW * 0.18);
+  ctx.lineCap = 'round';
+  ctx.globalAlpha = 0.92;
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.quadraticCurveTo(cx, cy, x2, y2);
+  ctx.stroke();
+  /* drops along the curve */
+  for (var k = 1; k <= 3; k++) {
+    var q = clamp(ease * 1.25 - k * 0.08, 0, 1);
+    var px = (1-q)*(1-q)*x1 + 2*(1-q)*q*cx + q*q*x2;
+    var py = (1-q)*(1-q)*y1 + 2*(1-q)*q*cy + q*q*y2;
+    ctx.globalAlpha = 0.5;
+    ctx.beginPath(); ctx.arc(px, py, Math.max(2, G.tubeW * 0.07), 0, 6.283); ctx.fillStyle = PALETTE[a.color % PALETTE.length]; ctx.fill();
+  }
+  ctx.restore();
+}
+
+function render(){
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  /* background */
+  var g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#1d1730'); g.addColorStop(1, '#120e1b');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+  var sh = G.shake > 0 ? G.shake : 0;
+  ctx.save();
+  if (sh) ctx.translate((Math.random() - .5) * sh, (Math.random() - .5) * sh);
+
+  for (var i = 0; i < G.tubes.length; i++) drawTube(i, G.tubes[i]);
+  drawStream();
+
+  /* sparkles on completed tubes */
+  for (var s = G.sparkles.length - 1; s >= 0; s--) {
+    var sp = G.sparkles[s];
+    sp.t += 1/60;
+    if (sp.t > sp.life) { G.sparkles.splice(s, 1); continue; }
+    var pr = sp.t / sp.life;
+    ctx.save();
+    ctx.globalAlpha = 1 - pr;
+    ctx.fillStyle = sp.col;
+    ctx.beginPath(); ctx.arc(sp.x + sp.vx * sp.t * 60, sp.y + sp.vy * sp.t * 60 - 40 * sp.t * sp.t, sp.r * (1 - pr * .5), 0, 6.283); ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+/* ---------------- game flow ---------------- */
+function saveProgress(){
+  try {
+    localStorage.setItem(LS_LVL, String(G.level));
+  } catch(e) {}
+}
+function loadProgress(){
+  var lv = 1;
+  try { lv = parseInt(localStorage.getItem(LS_LVL) || '1', 10) || 1; } catch(e) {}
+  return clamp(lv, 1, 500);
+}
+function bestFor(level){
+  try {
+    var raw = localStorage.getItem(LS_BEST);
+    if (!raw) return null;
+    var obj = JSON.parse(raw);
+    return obj && obj[level] ? obj[level] : null;
+  } catch(e) { return null; }
+}
+function setBest(level, moves){
+  try {
+    var raw = localStorage.getItem(LS_BEST);
+    var obj = raw ? JSON.parse(raw) : {};
+    if (!obj[level] || moves < obj[level]) { obj[level] = moves; localStorage.setItem(LS_BEST, JSON.stringify(obj)); }
+  } catch(e) {}
+}
+
+function startLevel(n, keepProgress){
+  G.level = n;
+  var g = genLevel(n);
+  G.tubes = g.tubes;
+  G.start = g.tubes.map(function(t){ return t.slice(); });
+  G.selected = -1; G.moves = 0; G.history = []; G.anim = null; G.won = false; G.sparkles = [];
+  elLvl.textContent = n; elMv.textContent = 0;
+  elWin.classList.remove('on');
+  layout(); render(); updateButtons();
+  if (!keepProgress) saveProgress();
+  msg('دوس على أنبوبة، وبعدين على الأنبوبة اللي تحب تصب فيها');
+}
+
+function msg(text, warn){
+  elMsg.textContent = text;
+  elMsg.className = warn ? 'warn' : '';
+}
+
+function updateButtons(){
+  btnUndo.disabled = G.history.length === 0 || !!G.anim || G.won;
+}
+
+function doPour(a, b){
+  var A = G.tubes[a], B = G.tubes[b];
+  var color = A[A.length-1];
+  var run = topRun(A);
+  var space = CAP - B.length;
+  var amount = Math.min(run, space);
+  var moved = A.splice(A.length - amount, amount);
+  for (var i = 0; i < moved.length; i++) B.push(moved[i]);
+  G.history.push({ from: a, to: b, n: amount, color: color });
+  G.moves++; elMv.textContent = G.moves;
+
+  G.anim = { from: a, to: b, color: color, t: 0, dur: 0.26 };
+  sndPour();
+
+  /* sparkle + chime when a tube becomes complete */
+  if (B.length === CAP && topRun(B) === CAP) {
+    var L = G.layout[b];
+    if (L) {
+      for (var k = 0; k < 10; k++) {
+        G.sparkles.push({
+          x: L.x + L.w/2, y: L.y + L.h * .35,
+          vx: (Math.random() - .5) * 3.2, vy: -Math.random() * 2.6 - .6,
+          r: 2 + Math.random() * 3, t: 0, life: .7 + Math.random() * .4,
+          col: k % 3 === 0 ? '#ffc861' : PALETTE[color % PALETTE.length]
+        });
+      }
+    }
+    sndTubeDone();
+  }
+  updateButtons();
+}
+
+function checkWin(){
+  if (G.won) return;
+  if (isSolved(G.tubes)) {
+    G.won = true;
+    sndWin();
+    var best = bestFor(G.level);
+    setBest(G.level, G.moves);
+    elWinMoves.textContent = G.moves;
+    var b2 = bestFor(G.level);
+    elWinBest.textContent = b2 ? b2 : '-';
+    elWinTitle.textContent = 'برافو!';
+    elWinSub.textContent = 'خلصت المستوى ' + G.level;
+    setTimeout(function(){ elWin.classList.add('on'); }, 380);
+    return;
+  }
+  if (!anyMove(G.tubes)) {
+    msg('مفيش حركة تانية. جرّب تراجع أو تعيد المستوى', true);
+    G.shake = 6;
+    setTimeout(function(){ G.shake = 0; }, 160);
+  }
+}
+
+/* ---------------- input ---------------- */
+function hitTest(x, y){
+  for (var i = 0; i < G.layout.length; i++) {
+    var L = G.layout[i];
+    var pad = 8;
+    if (x >= L.x - pad && x <= L.x + L.w + pad && y >= L.y - 22 && y <= L.y + L.h + pad) return i;
+  }
+  return -1;
+}
+function onTap(x, y){
+  if (G.won || G.anim) return;
+  var i = hitTest(x, y);
+  if (i < 0) { G.selected = -1; render(); return; }
+  if (G.selected === -1) {
+    if (!G.tubes[i].length) { sndNope(); return; }
+    if (G.tubes[i].length === CAP && topRun(G.tubes[i]) === CAP) { sndNope(); return; }
+    G.selected = i; sndSelect(); render(); return;
+  }
+  if (G.selected === i) { G.selected = -1; render(); return; }
+  if (canPour(G.tubes, G.selected, i)) {
+    var a = G.selected; G.selected = -1;
+    doPour(a, i);
+  } else {
+    /* switch selection if the new tube has liquid, otherwise refuse */
+    if (G.tubes[i].length && !(G.tubes[i].length === CAP && topRun(G.tubes[i]) === CAP)) {
+      G.selected = i; sndSelect();
+    } else {
+      sndNope(); G.shake = 5; setTimeout(function(){ G.shake = 0; }, 150);
+    }
+    render();
+  }
+}
+function undo(){
+  if (!G.history.length || G.anim || G.won) return;
+  var h = G.history.pop();
+  var A = G.tubes[h.from], B = G.tubes[h.to];
+  for (var i = 0; i < h.n; i++) { var c = B.pop(); A.push(c); }
+  G.moves = Math.max(0, G.moves - 1); elMv.textContent = G.moves;
+  G.selected = -1; updateButtons(); render();
+  tone(300, .08, 'sine', .07);
+}
+
+cv.addEventListener('pointerdown', function(e){
+  e.preventDefault();
+  var r = cv.getBoundingClientRect();
+  onTap(e.clientX - r.left, e.clientY - r.top);
+  if (AC && AC.state === 'suspended') AC.resume();
+}, { passive: false });
+
+btnUndo.addEventListener('click', undo);
+btnRestart.addEventListener('click', function(){
+  G.tubes = G.start.map(function(t){ return t.slice(); });
+  G.selected = -1; G.moves = 0; G.history = []; G.anim = null; G.won = false; G.sparkles = [];
+  elMv.textContent = 0; elWin.classList.remove('on'); updateButtons(); render();
+  msg('من الأول');
+});
+document.getElementById('nextBtn').addEventListener('click', function(){
+  startLevel(G.level + 1);
+});
+document.getElementById('againBtn').addEventListener('click', function(){
+  startLevel(G.level);
+});
+
+/* ---------------- loop ---------------- */
+function resize(){
+  DPR = Math.min(window.devicePixelRatio || 1, 2.5);
+  var rect = cv.getBoundingClientRect();
+  W = Math.max(200, Math.round(rect.width));
+  H = Math.max(200, Math.round(rect.height));
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  layout(); render();
+}
+window.addEventListener('resize', function(){ resize(); });
+window.addEventListener('orientationchange', function(){ setTimeout(resize, 220); });
+
+var last = 0;
+function frame(ts){
+  var dt = Math.min(0.05, (ts - last) / 1000 || 0.016); last = ts;
+  G.t += dt;
+  if (G.anim) {
+    G.anim.t += dt;
+    if (G.anim.t >= G.anim.dur) { G.anim = null; checkWin(); }
+    updateButtons();
+  }
+  render();
+  requestAnimationFrame(frame);
+}
+
+/* boot */
+resize();
+startLevel(loadProgress());
+resize();
+requestAnimationFrame(frame);
+window.__px = { G: G, startLevel: startLevel, canPour: canPour, isSolved: isSolved, genLevel: genLevel, anyMove: anyMove, onTap: onTap, undo: undo };
+})();
+</script>
+</body>
+</html>
