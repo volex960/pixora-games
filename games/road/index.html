@@ -476,8 +476,8 @@ function initGL(){
       var leg=new THREE.Mesh(new THREE.BoxGeometry(0.4,6.4,0.4),gMat);
       leg.position.set(sx6*7.2,3.2,0); g2.add(leg);
     }
-    var sign=new THREE.Mesh(new THREE.BoxGeometry(4.2,1.4,0.16),new THREE.MeshStandardMaterial({color:0x1f8f4e,roughness:0.6,emissive:0x0a3a1e,emissiveIntensity:0.4}));
-    sign.position.set(0,5.4,0.4); g2.add(sign);
+    var sign=new THREE.Mesh(new THREE.BoxGeometry(3.2,1.1,0.16),new THREE.MeshStandardMaterial({color:0x1f8f4e,roughness:0.6,emissive:0x0a3a1e,emissiveIntensity:0.4}));
+    sign.position.set(0,7.6,0.4); g2.add(sign);
     g2.position.set(0,0,-60-i*110);
     scene.add(g2); gantries.push(g2);
   }
@@ -670,7 +670,7 @@ function step(dt){
   }
   for(var i=0;i<gantries.length;i++){
     var gt=gantries[i]; gt.position.z+=S.speed*dt;
-    if(gt.position.z>8) gt.position.z-=5*110;
+    if(gt.position.z>5) gt.position.z-=5*110;
   }
   for(var i=0;i<streaks.length;i++){
     var s=streaks[i]; s.position.z+=S.speed*dt*2.2;
