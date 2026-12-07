@@ -658,19 +658,19 @@ function step(dt){
   }
   for(var i=0;i<trees.length;i++){
     var t=trees[i]; t.position.z+=S.speed*dt;
-    if(t.position.z>18) t.position.z-=44*12;
+    if(t.position.z>6) t.position.z-=44*12;
   }
   for(var i=0;i<lamps.length;i++){
     var lp=lamps[i]; lp.position.z+=S.speed*dt;
-    if(lp.position.z>18) lp.position.z-=22*15;
+    if(lp.position.z>6) lp.position.z-=22*15;
   }
   for(var i=0;i<buildings.length;i++){
     var bd=buildings[i]; bd.position.z+=S.speed*dt;
-    if(bd.position.z>34) bd.position.z-=30*26;
+    if(bd.position.z>10) bd.position.z-=30*26;
   }
   for(var i=0;i<gantries.length;i++){
     var gt=gantries[i]; gt.position.z+=S.speed*dt;
-    if(gt.position.z>26) gt.position.z-=5*110;
+    if(gt.position.z>8) gt.position.z-=5*110;
   }
   for(var i=0;i<streaks.length;i++){
     var s=streaks[i]; s.position.z+=S.speed*dt*2.2;
@@ -783,4 +783,4 @@ window.__bootRoad=boot;
 
 </script>
 </body>
-</html>
+  </html>
